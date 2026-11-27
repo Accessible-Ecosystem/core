@@ -22,10 +22,18 @@ jobs:
         project:
           - repository: NickDJM/accessible-menu
             ref: 5.x
-            test-script: test:run
-          - repository: Graupl/graupl
+            test-scripts:
+              - build
+              - test:run
+          - repository: Graupl/core
             ref: 1.x
-            test-script: test:unit
+            test-scripts:
+              - build
+              - test:unit
+          - repository: Graupl/navigation-shelf
+            ref: 1.x
+            test-scripts:
+              - build
 
     steps:
       - name: Checkout Core
@@ -59,10 +67,23 @@ jobs:
 
       - name: Install Core changes
         working-directory: dependent
-        run: npm install --no-save --package-lock=false "$RUNNER_TEMP"/core-package/*.tgz
+        run: |
+          archive=("$RUNNER_TEMP"/core-package/*.tgz)
+          npm install --no-save "${archive[0]}"
+          package_name=$(tar -xOf "${archive[0]}" package/package.json | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).name')
+          installed=$(npm ls --all --parseable "$package_name")
+          test "$installed" = "$(pwd -P)/node_modules/$package_name"
 
-      - name: Run dependent project tests
+      - name: Run dependent project scripts
         working-directory: dependent
         env:
-          TEST_SCRIPT: ${{ matrix.project.test-script }}
-        run: npm run "$TEST_SCRIPT"
+          TEST_SCRIPTS: ${{ toJSON(matrix.project.test-scripts) }}
+        run: |
+          node <<'NODE'
+          const { execFileSync } = require('node:child_process');
+          const scripts = JSON.parse(process.env.TEST_SCRIPTS);
+
+          for (const script of scripts) {
+            execFileSync('npm', ['run', '--', script], { stdio: 'inherit' });
+          }
+          NODE
