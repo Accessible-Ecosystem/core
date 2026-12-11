@@ -18,6 +18,8 @@ const config = {
     },
   },
   rules: {
+    "jsdoc/reject-function-type": 0,
+    "jsdoc/reject-any-type": 0,
     "no-console": [
       "warn",
       {
